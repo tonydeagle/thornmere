@@ -1,0 +1,9 @@
+# Release archives and print masters are too large for the repository
+*.zip
+masters/
+nocturne/Nocturne.mp4
+
+# Working files
+.work/
+__pycache__/
+.claude/

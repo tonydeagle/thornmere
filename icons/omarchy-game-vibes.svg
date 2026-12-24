@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 120 120">
+  <title>Thornmere — Games</title>
+  <path d="M60 6Q109 19 109 59V99L60 114 11 99V59Q11 19 60 6Z" fill="#0B0B0A" stroke="#0B0B0A" stroke-width="7"/>
+  <path d="M60 6Q109 19 109 59V99L60 114 11 99V59Q11 19 60 6Z" fill="none" stroke="#F0EBDD" stroke-width="3"/>
+  <path d="M60 13l4 6-4 6-4-6ZM60 96l4 5-4 5-4-5Z" fill="#D8CFB8" fill-rule="evenodd"/>
+  <path d="M29 94L50 100M70 100L91 94" stroke="#D8CFB8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M39 42C23 42 23 77 25 83Q30 93 47 75H73Q90 93 95 83C97 77 97 42 81 42Z" fill="#F0EBDD" fill-rule="evenodd"/><path d="M35 59H52M43.5 50.5V67.5" stroke="#0B0B0A" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="73" cy="63" r="4" fill="#0B0B0A"/><circle cx="83" cy="54" r="4" fill="#0B0B0A"/><path d="M60 41V33" stroke="#F0EBDD" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

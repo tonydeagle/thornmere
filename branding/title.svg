@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3440" height="1440" viewBox="0 0 3440 1440">
+  <title>Thornmere | A book of four landscapes</title>
+  <rect width="3440" height="1440" fill="#0B0B0A"/>
+  <defs>
+    <path id="star" d="M0-16Q2-2 12 0Q2 2 0 16Q-2 2-12 0Q-2-2 0-16" fill="#D8CFB8"/>
+    <g id="rule">
+      <path d="M0 0L448-2V2Z" fill="#D8CFB8"/>
+      <use xlink:href="#star" x="473"/>
+    </g>
+  </defs>
+  <image xlink:href="emblem.svg" x="1510" y="337" width="420" height="420"/>
+  <g transform="translate(930 559)"><use xlink:href="#rule"/></g>
+  <g transform="translate(2510 559) scale(-1 1)"><use xlink:href="#rule"/></g>
+  <g text-anchor="middle" font-family="Liberation Serif,serif">
+    <text fill="#F0EBDD" font-size="166" letter-spacing="38" x="1739" y="962">THORNMERE</text>
+    <text fill="#D8CFB8" font-style="italic" font-size="52" letter-spacing="3" x="1721" y="1070">A Book of Four Landscapes</text>
+  </g>
+</svg>

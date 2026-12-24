@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Remember the bar, About artwork and icons. Respect manual changes on exit.
+set -euo pipefail
+root="$HOME/.local/state/omarchy"
+state="$root/thornmere"
+logo="$HOME/.config/omarchy/branding/about.txt"
+mkdir -p "$state"
+exec 6>"$state/lock"
+flock 6
+[[ -r $root/current/theme.name && $(<"$root/current/theme.name") == "${1:-}" ]] || exit 0
+
+if [[ $1 == thornmere || $1 == thornmere-nocturne ]]; then
+  if [[ -d $HOME/.config/omarchy/icons/thornmere && ! -f $state/icons ]]; then
+    previous=$(omarchy icons current --id)
+    printf '%s\n' "$previous" > "$state/icons"
+    if ! omarchy icons set thornmere; then
+      rm -f "$state/icons"
+      echo 'Could not activate Thornmere icons' >&2
+    fi
+  fi
+  if [[ ! -f $state/bar ]]; then
+    previous=$(omarchy bar background)
+    printf '%s\n' "$previous" > "$state/bar"
+    if [[ $previous != opaque ]] && ! omarchy bar background opaque; then
+      rm -f "$state/bar"
+      echo 'Could not make the bar opaque' >&2
+    fi
+  fi
+  if [[ -f $root/current/theme/about.txt && -f $logo && ! -L $logo ]]; then
+    # Keep the first backup across both editions. Don't replace a user's edits.
+    if [[ ! -f $state/before.txt ]] || cmp -s "$logo" "$state/applied.txt"; then
+      [[ -f $state/before.txt ]] || cp "$logo" "$state/before.txt"
+      cp "$root/current/theme/about.txt" "$state/applied.txt"
+      cp "$state/applied.txt" "$logo"
+    fi
+  fi
+else
+  if [[ -f $state/icons ]]; then
+    previous=$(<"$state/icons")
+    if [[ $(omarchy icons current --id) == thornmere && $previous != thornmere ]]; then
+      omarchy icons set "$previous" || omarchy icons set papercraft
+    fi
+    rm -f "$state/icons"
+  fi
+  if [[ -f $state/before.txt ]]; then
+    if [[ ! -L $logo ]] && cmp -s "$logo" "$state/applied.txt"; then
+      cp "$state/before.txt" "$logo"
+    elif ! cmp -s "$logo" "$state/before.txt"; then
+      cp --backup=numbered "$state/before.txt" "$state/previous-about.txt"
+    fi
+    rm -f "$state/before.txt" "$state/applied.txt"
+  fi
+  if [[ -f $state/bar ]]; then
+    previous=$(<"$state/bar")
+    if [[ $previous =~ ^(glassy|none)$ && $(omarchy bar background) == opaque ]]; then
+      omarchy bar background "$previous"
+    fi
+    rm -f "$state/bar"
+  fi
+fi
