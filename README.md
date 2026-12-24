@@ -92,3 +92,10 @@ Browse them with `omarchy theme bg-switcher`.
 ## How it was made
 
 The illustrations were generated with AI from the prompts in [PROMPTS.md](PROMPTS.md), [nocturne/PROMPTS.md](nocturne/PROMPTS.md) and [seasons/PROMPTS.md](seasons/PROMPTS.md), then enlarged with Real-ESRGAN. Fine detail is inferred by those models. The icons, emblem and animations are drawn in code. [Building Thornmere](docs/BUILDING.md) covers regenerating and testing everything, and the [changelog](CHANGELOG.md) covers each release.
+
+## Licence
+
+- **Code** is under the [MIT licence](LICENSE): scripts, the widget, tests, configuration and colour palettes.
+- **Artwork** is under [CC BY 4.0](LICENSE-ARTWORK): the illustrations, wallpapers, animations, icons and emblem. You may share and adapt it, including commercially, if you credit "Thornmere by tonydeagle", link to this project and the licence, and say what you changed.
+
+App names and logos belong to their owners. Thornmere is a community project and isn't affiliated with Omarchy.
