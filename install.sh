@@ -67,7 +67,7 @@ done
 add_tree icons .config/omarchy/icons/thornmere
 add branding/icons.png .config/omarchy/icons/thornmere/preview.png
 add extras/80-thornmere .config/omarchy/hooks/theme-set.d/80-thornmere
-add_tree "almanac/$plugin" ".config/omarchy/plugins/$plugin"
+from_marketplace || add_tree "almanac/$plugin" ".config/omarchy/plugins/$plugin"
 
 declare -A new_hash=() known=()
 for i in "${!sources[@]}"; do
@@ -82,9 +82,9 @@ has_location=0
 if omarchy bar get "$plugin" latitude >/dev/null 2>&1 && omarchy bar get "$plugin" longitude >/dev/null 2>&1; then has_location=1; fi
 found=''
 if [[ -n $location ]]; then
-  found=$(python3 -B installer/locate.py "$location") || die "\"$location\" is not in the offline city list. Use coordinates instead, such as --location \"51.5,-0.13\" --place \"Home\"."
+  found=$(python3 -B "almanac/$plugin/locate.py" "$location") || die "\"$location\" is not in the offline city list. Use coordinates instead, such as --location \"51.5,-0.13\" --place \"Home\"."
 elif ((!has_location)); then
-  found=$(python3 -B installer/locate.py) || found=''
+  found=$(python3 -B "almanac/$plugin/locate.py") || found=''
   if ((!yes)) && [[ -t 0 ]]; then
     suggestion=${found##*$'\t'}
     say 'Thornmere changes with your local sunrise and sunset. It works these out on'
@@ -92,7 +92,7 @@ elif ((!has_location)); then
     while true; do
       read -rp "Nearest big city, or latitude,longitude [${suggestion:-skip for now}]: " answer || die 'Cancelled.'
       [[ -n $answer ]] || break
-      if match=$(python3 -B installer/locate.py "$answer"); then found=$match; break; fi
+      if match=$(python3 -B "almanac/$plugin/locate.py" "$answer"); then found=$match; break; fi
       say "\"$answer\" isn't in the offline list. Try a larger city nearby, or coordinates like 51.5,-0.13."
     done
   fi
@@ -237,8 +237,9 @@ say "Thornmere $(jq -r .version "almanac/$plugin/manifest.json") is installed."
 if ((location_saved)); then
   say "Sunrise and sunset follow $place ($latitude, $longitude)."
 elif ((!has_location)); then
-  say 'No location is set, so day and night will not switch by themselves. Run ./install.sh --location "Your city".'
+  say 'No location is set, so day and night will not switch by themselves. Click the sun or moon on the bar to set one.'
 fi
 if ((saved)); then say "$saved file(s) differed from what Thornmere installed and were replaced. Copies: $backup/edited"; fi
+if from_marketplace; then say "Almanac came from the plugin marketplace, so it was left as it is. Update it with: omarchy plugin update $plugin"; fi
 say "Backup: $backup"
 say "Remove it any time with: $state/uninstall.sh"

@@ -17,18 +17,22 @@ BarWidget {
   property bool popupOpen: false
   property bool failed: false
   readonly property string localState: Quickshell.env("HOME") + "/.local/state/omarchy/"
-  readonly property string helper: Qt.resolvedUrl("control.py").toString().replace(/^file:\/\//, "")
-  readonly property string edition: theme.text.trim()
+  // Unknown until control.py has read them, and nothing changes before then.
+  property var prefs: ({theme:"", saver:false, live:"", mode:"year", applied:"", weather:true, auto:true, event:0})
+  property bool ready: false
+  readonly property string edition: prefs.theme
+  // With another theme the Almanac is a clock and a picture. It then never
+  // touches the desktop's colours or wallpaper.
   readonly property bool member: edition === "thornmere" || edition === "thornmere-nocturne"
-  readonly property bool night: edition === "thornmere-nocturne"
-  readonly property var prefs: Model.options(config.text)
+  readonly property bool evening: now.getHours() < 7 || now.getHours() >= 19
+  readonly property bool night: member ? edition === "thornmere-nocturne" : located ? !sky.day : evening
   readonly property var locale: Qt.locale(Commons.I18n.formatLocale)
   // No default location. Until one is set, only the calendar season is followed.
   readonly property real latitude: degrees(setting("latitude",NaN))
   readonly property real longitude: degrees(setting("longitude",NaN))
   readonly property string coords: Seasons.coordinates(latitude, longitude)
   readonly property bool located: coords !== ""
-  readonly property var sky: located ? Model.schedule(now, latitude, longitude, Sun.sunTimes) : Model.unplaced(night)
+  readonly property var sky: located ? Model.schedule(now, latitude, longitude, Sun.sunTimes) : Model.unplaced(member ? edition === "thornmere-nocturne" : evening)
   readonly property string place: located ? Model.clean(setting("place","")) : ""
   readonly property string phase: sky.day ? "thornmere" : "thornmere-nocturne"
   readonly property real progress: (now.getHours()*60+now.getMinutes())/1440
@@ -36,48 +40,53 @@ BarWidget {
   readonly property string calendar: Seasons.calendar(now, latitude)
   readonly property string season: mode === "year" ? calendar : mode
   readonly property bool live: prefs.weather && coords !== "" && prefs.live === coords
-  readonly property bool fetchEnabled: live && member && !!bar
+  readonly property bool fetchEnabled: live && !!bar
   property string report: "none"
   property string requested: ""
   property bool skyMenu: false
   property bool confirmLive: false
+  property bool placeMenu: false
+  property bool placeUnknown: false
+  // The biggest city in this computer's timezone, offered but never assumed.
+  property var suggestion: null
   readonly property string conditions: !prefs.weather ? "none" : live ? report : Seasons.seasonal(season)
   // An empty or mistyped setting is no location, not zero degrees.
   function degrees(value) { return typeof value === "number" ? value : NaN }
-  function weatherPeers() {
+  // There is a widget on every screen. The first one acts for all of them.
+  readonly property bool playing: saver.running
+  function leader() { return peers()[0] || root }
+  function peers() {
     const peers = bar && typeof bar.moduleWidgets === "function" ? bar.moduleWidgets(moduleName) : []
     return peers.length ? peers : [root]
   }
   function shareReport(kind) {
-    for (const peer of weatherPeers()) {
+    for (const peer of peers()) {
       if (peer && peer.fetchEnabled && peer.coords === requested) peer.report = kind
     }
   }
   function fetchWeather() {
-    if (!fetchEnabled || forecast.running) return
-    const leader = weatherPeers()[0]
-    if (leader && leader !== root) {
-      if (leader.fetchEnabled && leader.coords === coords) report = leader.report
+    if (!fetchEnabled) return
+    const first = leader()
+    if (first !== root) {
+      if (first.fetchEnabled && first.coords === coords) report = first.report
       return
     }
+    if (forecast.running) { forecast.again = true; return }
     requested = coords
-    const pair = coords.split(",")
-    forecast.command = ["/usr/bin/curl", "-q", "-fsS", "--max-time", "7", "--max-filesize", "32768",
-      "https://api.open-meteo.com/v1/forecast?latitude=" + pair[0] + "&longitude=" + pair[1] + "&current=weather_code"]
-    forecast.running = true
+    forecast.ask(["sky"], coords)
   }
   onFetchEnabledChanged: {
     report = "none"
     if (!fetchEnabled) { if (forecast) forecast.running = false }
     else Qt.callLater(fetchWeather)
   }
-  Process {
+  Helper {
     id: forecast
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: if (root.fetchEnabled && root.coords === root.requested) root.shareReport(Seasons.weather(text))
+    property bool again: false
+    onFinished: function(code, text) {
+      if (again) { again = false; Qt.callLater(root.fetchWeather); return }
+      if (root.fetchEnabled && root.coords === root.requested) root.shareReport(Seasons.weather(text))
     }
-    onExited: function(code) { if (code !== 0) root.shareReport("none") }
   }
   Timer {
     running: root.fetchEnabled
@@ -85,82 +94,137 @@ BarWidget {
     repeat: true
     onTriggered: root.fetchWeather()
   }
-  onPopupOpenChanged: if (!popupOpen) { skyMenu = false; confirmLive = false }
-  function art(choice) {
-    const dir = (choice === "classic" || choice === "keep") ? "themes/" + edition + "/backgrounds/" : "backgrounds/" + edition + "/"
-    return member ? "file://" + Quickshell.env("HOME") + "/.config/omarchy/" + dir + Seasons.file(choice, night) : ""
+  onPopupOpenChanged: {
+    if (popupOpen) { if (!located) openPlace() }
+    else { skyMenu = false; confirmLive = false; placeMenu = false; lookup.cancel() }
   }
-  visible: member
-  implicitWidth: member ? button.implicitWidth : 0
+  // Consent is for the coordinates that were on show.
+  onCoordsChanged: confirmLive = false
+  function art(choice) {
+    return Qt.resolvedUrl("plates/" + Seasons.file(choice, night))
+  }
+  function openPlace() {
+    placeUnknown = false
+    placeMenu = true
+    city.text = ""
+    Qt.callLater(function() { city.forceActiveFocus() })
+    if (!suggestion) lookup.search("")
+  }
+  // Written to this widget's own entry in shell.json, like Omarchy's clock.
+  function savePlace(spot) {
+    if (!bar || !bar.shell || typeof bar.shell.updateEntryInline !== "function") return
+    const entry = {id: moduleName}
+    for (const key in settings) if (!["id", "latitude", "longitude", "place"].includes(key)) entry[key] = settings[key]
+    if (spot) Object.assign(entry, spot)
+    settings = entry
+    bar.shell.updateEntryInline(moduleName, entry)
+    placeMenu = false
+    lookup.cancel()
+    if (prefs.live !== "" && (!spot || Seasons.coordinates(spot.latitude, spot.longitude) !== prefs.live)) change("leave")
+  }
+  Helper {
+    id: lookup
+    property string query: ""
+    property string next: ""
+    property bool stale: false
+    function search(text) {
+      if (running) { if (text !== "") next = text; return }
+      query = text
+      stale = false
+      ask(["locate"], text)
+    }
+    // Forgetting a place or closing the card must not be undone by a late answer.
+    function cancel() { stale = true; next = "" }
+    onFinished: function(code, text) {
+      const spot = Model.found(text), waiting = next
+      next = ""
+      if (query === "") root.suggestion = spot
+      if (waiting !== "") Qt.callLater(function() { lookup.search(waiting) })
+      else if (query === "" || stale) return
+      else if (spot) root.savePlace(spot)
+      else root.placeUnknown = true
+    }
+  }
+  implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
   function close() { popupOpen = false }
   function time(ms) {
     return ms === null ? "—" : new Date(ms).toLocaleTimeString(locale, "HH:mm")
   }
   function change(action) {
-    if (!bar || !member || actionProcess.running) return
-    failed = false
-    actionProcess.command = ["/usr/bin/python3", "-B", helper, action, phase, String(sky.at), calendar, coords]
-    actionProcess.running = true
+    if (!bar || !ready) return
+    const job = {args: [action, phase, String(sky.at), calendar], input: action === "live" ? coords : ""}
+    // A choice made during a theme change waits its turn. The next minute brings another tick.
+    if (actionProcess.running) { if (action !== "tick" && actionProcess.queue.length < 8) actionProcess.queue.push(job) }
+    else actionProcess.start(job)
   }
   function check() {
     now = new Date()
-    if (member && ((prefs.auto && prefs.event !== sky.at) || prefs.applied !== edition + "/" + season))
+    if (ready && member && leader() === root && ((prefs.auto && prefs.event !== sky.at) || prefs.applied !== edition + "/" + season))
       change("tick")
   }
   function startSaver(manual) {
-    if (!member || !bar || saver.running) return
     close()
-    saver.command = ["/usr/bin/python3", "-B", helper, manual ? "preview" : "start", Style.reduceMotion ? "none" : conditions]
+    const first = leader()
+    if (first !== root) { first.startSaver(manual); return }
+    if (!ready || !bar || saver.running) return
     if (!manual) launchGrace.restart()
-    saver.running = true
+    saver.ask([manual ? "preview" : "start", Style.reduceMotion ? "none" : conditions], "")
   }
-  onMemberChanged: {
-    if (!member) close()
-    if (member) minute.restart()
-    else minute.stop()
+  Helper {
+    id: saved
+    property bool again: false
+    function reread() { if (!ask(["state"], "")) again = true }
+    onFinished: function(code, text) {
+      const read = Model.options(text)
+      if (read) { root.prefs = read; root.ready = true }
+      else root.failed = true
+      if (again) { again = false; Qt.callLater(reread) }
+    }
   }
-  WatchedFile { id: theme; path: root.localState + "current/theme.name" }
-  WatchedFile { id: config; path: root.localState + "thornmere-almanac.json" }
+  function reread() { saved.reread() }
+  Component.onCompleted: reread()
+  onMemberChanged: if (member) { minute.interval = 1200; minute.restart() }
+  Watch { path: root.localState + "current/theme.name"; onChanged: saved.reread() }
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   Timer {
     id: minute
     interval: 1200
-    Component.onCompleted: if (root.member) start()
+    running: true
     onTriggered: {
       root.check()
       interval = 60050 - (Date.now() % 60000)
-      if (root.member) restart()
+      restart()
     }
   }
-  Process {
+  Helper {
     id: actionProcess
-    onExited: function(code) {
+    property var queue: []
+    function start(job) { root.failed = false; ask(job.args, job.input) }
+    onFinished: function(code) {
       root.failed = code !== 0
-      theme.reread()
-      config.reread()
+      // Only widgets change the settings, so tell the ones on other screens.
+      root.broadcast("reread")
+      if (queue.length) { const job = queue.shift(); Qt.callLater(function() { actionProcess.start(job) }) }
     }
   }
   Timer { id: launchGrace; interval: 3000 }
   IdleMonitor {
     id: idle
     timeout: 600
-    enabled: !!root.bar && root.member && root.prefs.saver && !Style.reduceMotion
+    enabled: !!root.bar && root.ready && root.prefs.saver && !Style.reduceMotion
     respectInhibitors: true
     onIsIdleChanged: {
-      if (isIdle && enabled) root.startSaver(false)
+      if (isIdle && enabled && root.leader() === root) root.startSaver(false)
       else if (!isIdle && saver.running && !launchGrace.running) saver.running = false
     }
   }
-  Process { id: saver; onExited: launchGrace.stop() }
+  Helper { id: saver; onFinished: launchGrace.stop() }
   ShellIpc {
     target: root.bar ? "tonydeagle.thornmere" : ""
     function status(): string {
-      return JSON.stringify({edition:root.edition, located:root.located, place:root.place, sampledAt:root.now.toISOString(), local:root.time(root.now.getTime()),
-        sunrise:root.time(root.sky.today.riseMs), sunset:root.time(root.sky.today.setMs),
-        next:root.sky.next ? new Date(root.sky.next.at).toISOString() : null, phase:root.phase,
-        mode:root.mode, season:root.season, sky:root.conditions, weather:root.prefs.weather, live:root.live,
-        automatic:root.prefs.auto, vigil:root.prefs.saver, playing:saver.running, error:root.failed})
+      return JSON.stringify({edition:root.edition, located:root.located, phase:root.phase, mode:root.mode, season:root.season,
+        sky:root.conditions, automatic:root.member && root.prefs.auto, vigil:root.prefs.saver, playing:root.leader().playing, error:root.failed})
     }
     function preview(): string {root.startSaver(true); return "ok"}
     function toggle(): string {root.popupOpen=!root.popupOpen;return root.popupOpen?"open":"closed"}
@@ -173,17 +237,20 @@ BarWidget {
     tooltipText: root.sky.next ? Model.clean(strings.t("next").arg(strings.t(root.sky.next.day ? "dawn" : "dusk")).arg(root.time(root.sky.next.at))) : root.located ? "Thornmere" : strings.t("unplaced")
     onPressed: root.popupOpen = !root.popupOpen
   }
-  PopupCard {
+  // Unlike PopupCard, this takes the keyboard as it opens, for the city field.
+  KeyboardPanel {
     id: popup
     anchorItem: root
     bar: root.bar
     owner: root
     open: root.popupOpen
+    focusTarget: root.placeMenu ? city : body
     contentWidth: fittedContentWidth(Style.space(434))
     contentHeight: fittedContentHeight(body.implicitHeight)
     Column {
       id: body
       width: parent.width
+      Keys.onEscapePressed: root.close()
       spacing: Style.space(12)
       Item {
         width: parent.width
@@ -194,7 +261,6 @@ BarWidget {
           sourceSize.width: 850
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
-          cache: false
         }
         Film.Atmosphere {
           anchors.fill: parent
@@ -225,15 +291,53 @@ BarWidget {
           }
         }
       }
-      Text {
+      Column {
         width: parent.width
-        visible: !root.located
-        wrapMode: Text.WordWrap
-        textFormat: Text.PlainText
-        text: strings.t("unplaced")
-        color: Commons.Color.foreground
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
+        spacing: Style.space(6)
+        visible: root.placeMenu || !root.located
+        Text {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          textFormat: Text.PlainText
+          text: strings.t(root.placeUnknown ? "unknown" : "unplaced")
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+        Row {
+          width: parent.width
+          spacing: Style.space(5)
+          TextField {
+            id: city
+            width: parent.width - set.width - parent.spacing
+            maximumLength: 80
+            placeholderText: strings.t("city")
+            onTextEdited: root.placeUnknown = false
+            onAccepted: set.choose()
+          }
+          Button {
+            id: set
+            width: Style.space(130)
+            height: city.height
+            bordered: true
+            horizontalPadding: Style.space(3)
+            readonly property bool typed: city.text.trim() !== ""
+            text: !typed && root.suggestion ? strings.t("use").arg(root.suggestion.place) : strings.t("set")
+            enabled: typed || !!root.suggestion
+            function choose() {
+              if (typed) lookup.search(city.text.trim())
+              else if (root.suggestion) root.savePlace(root.suggestion)
+            }
+            onClicked: choose()
+          }
+        }
+        Button {
+          visible: root.located
+          width: parent.width
+          text: strings.t("forget")
+          bordered: true
+          onClicked: root.savePlace(null)
+        }
       }
       Item {
         width: parent.width
@@ -281,6 +385,7 @@ BarWidget {
       Row {
         width: parent.width
         spacing: Style.space(5)
+        visible: root.member
         Repeater {
           model: ["automatic","day","night"]
           Button {
@@ -374,7 +479,7 @@ BarWidget {
               text: strings.t(modelData)
               bordered: true
               selected: modelData === (root.live ? "live" : root.prefs.weather ? "seasonal" : "still")
-              enabled: !actionProcess.running && (modelData !== "live" || root.coords !== "")
+              enabled: root.coords !== "" || (modelData !== "live" && modelData !== "allow")
               onClicked: {
                 if (modelData === "live") { root.confirmLive = true; return }
                 if (modelData !== "cancel") root.change(modelData === "allow" ? "live" : modelData)
@@ -389,18 +494,41 @@ BarWidget {
         width: parent.width
         spacing: Style.space(5)
         Button {
-          width: (body.width-Style.space(5))/2
+          width: (body.width-2*Style.space(5))/3
+          horizontalPadding: Style.space(3)
           text: strings.t(root.prefs.saver ? "saver" : "off")
           selected: root.prefs.saver
           bordered: true
           onClicked: root.change("saver")
         }
         Button {
-          width: (body.width-Style.space(5))/2
+          width: (body.width-2*Style.space(5))/3
+          horizontalPadding: Style.space(3)
           text: strings.t("preview")
           bordered: true
           onClicked: root.startSaver(true)
         }
+        Button {
+          width: (body.width-2*Style.space(5))/3
+          horizontalPadding: Style.space(3)
+          text: strings.t("location")
+          selected: root.placeMenu
+          enabled: root.located
+          bordered: true
+          onClicked: { if (root.placeMenu) root.placeMenu = false; else root.openPlace() }
+        }
+      }
+      Text {
+        width: parent.width
+        visible: root.ready && !root.member
+        wrapMode: Text.WordWrap
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
+        text: strings.t("companion")
+        color: Commons.Color.foreground
+        opacity: .7
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
       }
       Text {
         visible: root.failed

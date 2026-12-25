@@ -1,6 +1,6 @@
 const fs = require("node:fs"), assert = require("node:assert/strict"), vm = require("node:vm")
 process.env.TZ = "Europe/London"
-const model = require("./tonydeagle.thornmere/Solar.js")
+const model = require("../Solar.js")
 const dir = "/usr/share/omarchy/shell/plugins/panels/elsewhen/"
 function load(name, deps) {
   const scope = vm.createContext(deps)
@@ -23,9 +23,12 @@ for (const day of ["2026-12-24","2027-03-28","2027-06-21","2027-10-31"]) {
   console.log(day, new Date(noon.at).toTimeString(),new Date(end.at).toTimeString())
 }
 assert(!model.clean('<img src="https://example.invalid/">').includes("<"))
-assert.equal(model.options('{"auto":false}').auto,false)
-assert.equal(model.options('not json').saver,true)
-const seasons = require("./tonydeagle.thornmere/Seasons.js")
+const saved = extra => model.options(JSON.stringify({theme:"thornmere",saver:true,...extra}))
+assert.equal(saved({auto:false}).auto,false)
+for (const bad of ["not json","null","{}",'{"theme":"x"}']) assert.equal(model.options(bad),null)
+assert.deepEqual(model.found('{"latitude":1,"longitude":2,"place":"<b>A&B"}'),{latitude:1,longitude:2,place:"bAB"})
+for (const bad of ["","{}",'{"latitude":91,"longitude":0}','{"latitude":"1","longitude":0}']) assert.equal(model.found(bad),null)
+const seasons = require("../Seasons.js")
 const year = ["winter","winter","spring","spring","spring","summer","summer","summer","autumn","autumn","autumn","winter"]
 year.forEach((season,month) => {
   const date = new Date(2028,month,1)
@@ -33,15 +36,14 @@ year.forEach((season,month) => {
   assert.equal(seasons.calendar(date,-12),year[(month+6)%12])
   for(const night of [false,true]) {
     const img = seasons.file(season,night)
-    assert(fs.existsSync(__dirname+"/../seasons/backgrounds/"+img))
-    assert.equal(img.endsWith("-night.png"),night)
+    assert(fs.existsSync(__dirname+"/../plates/"+img))
+    assert.equal(img.endsWith("-night.jpg"),night)
   }
 })
 assert.equal(seasons.mode("../../x"),"year")
-for (const [code,kind] of [[0,"clear"],[3,"cloud"],[45,"mist"],[61,"rain"],[85,"snow"],[null,"none"],["<img>","none"]]) {
-  assert.equal(seasons.weather(JSON.stringify({current:{weather_code:code}})),kind)
-}
-assert.equal(seasons.weather("bad input"),"none")
+assert.equal(seasons.weather("rain\n"),"rain")
+for (const bad of ["","<img>","constructor"]) assert.equal(seasons.weather(bad),"none")
+assert.equal(seasons.coordinates(-0.04,-0.01),"0.0,0.0")
 assert.equal(seasons.coordinates(51.508,-0.125),"51.5,-0.1")
 assert.equal(seasons.coordinates(-200,0),"")
 assert.equal(seasons.coordinates(NaN,NaN),"")
@@ -52,7 +54,8 @@ for (const night of [false,true]) {
   assert.equal(sun.litSpans(nowhere.today).length,0)
 }
 assert.equal(seasons.seasonal("winter"),"snow")
-assert(!model.options('{"live":true}').live)
+assert(!saved({liveSky:true}).live)
+for (const night of [false,true]) assert(fs.existsSync(__dirname+"/../plates/"+seasons.file("classic",night)))
 console.log("Both hemispheres, eight images and weather inputs passed")
 process.env.TZ="Europe/Oslo"
 for (const [date,expected] of [["2027-05-18",true],["2027-12-21",false]]) {
@@ -60,5 +63,5 @@ for (const [date,expected] of [["2027-05-18",true],["2027-12-21",false]]) {
   assert.equal(polar.day,expected)
   assert.equal(polar.at,new Date(date+"T00:00:00").getTime())
 }
-assert.equal(model.options('{"auto":false}').mode,"keep")
+assert.equal(saved({auto:false}).mode,"keep")
 console.log("Polar boundaries and manual upgrades passed")

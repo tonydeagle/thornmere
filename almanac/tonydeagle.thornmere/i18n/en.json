@@ -27,8 +27,15 @@
   "liveLabel": "Live · %1",
   "seasonal": "Seasonal",
   "still": "Off",
-  "consent": "Send rounded coordinates %1 to Open-Meteo now and every 30 minutes while Thornmere is active? Your IP address will also be visible to the service.",
+  "consent": "Send rounded coordinates %1 to Open-Meteo now and every 30 minutes while Almanac is on your bar? Your IP address will also be visible to the service.",
   "cancel": "Cancel",
   "allow": "Allow live sky",
-  "unplaced": "Set your location to follow the sun. Run install.sh from the Thornmere download with --location \"Your city\""
+  "unplaced": "Name a large city nearby to follow your sunrise and sunset. It’s looked up on this computer.",
+  "unknown": "That isn’t in the offline list. Try a larger city nearby, or coordinates like 51.5,-0.13.",
+  "city": "City, or latitude,longitude",
+  "use": "Use %1",
+  "set": "Set",
+  "forget": "Forget this location",
+  "location": "Location",
+  "companion": "Matching themes: github.com/tonydeagle/thornmere"
 }

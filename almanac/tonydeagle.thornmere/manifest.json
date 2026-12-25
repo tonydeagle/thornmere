@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "tonydeagle.thornmere",
   "name": "Thornmere Almanac",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": "tonydeagle",
-  "description": "Paired seasonal wallpapers, solar clock and weather effects for Vigil",
+  "description": "Sunrise, sunset and the season, drawn in ink, with a one-minute animated screensaver",
   "kinds": [
     "bar-widget"
   ],
@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Thornmere Almanac",
-    "description": "Local sunrise and sunset, with controls for Thornmere",
+    "description": "The next sunrise or sunset, and a seasonal landscape",
     "category": "Time",
     "allowMultiple": false,
     "defaultSection": "center"

@@ -8,7 +8,7 @@ Commands run from the project folder. Nothing here is needed to use the theme.
 | --- | --- |
 | `thornmere/`, `nocturne/thornmere-nocturne/` | The two Omarchy themes |
 | `seasons/` | Seasonal wallpapers and their originals |
-| `almanac/tonydeagle.thornmere/` | The Almanac widget and Vigil |
+| `almanac/tonydeagle.thornmere/` | The Almanac widget and Vigil, exactly as published in [its own repository](https://github.com/tonydeagle/omarchy-thornmere-almanac) |
 | `icons/`, `branding/` | Icon set, emblem and title plate |
 | `extras/` | Theme hook and Hyprland snippet |
 | `installer/` | Code shared by `install.sh` and `uninstall.sh` |
@@ -39,6 +39,14 @@ Two models run at 4× and are blended, 78% x4plus and 22% x4plus-anime. The resu
 ./nocturne/animation/render.sh   # four-second introductions
 ./nocturne/verify.sh             # each must end exactly on its still
 ./almanac/render.sh              # the one-minute Vigil film
+```
+
+## Publish the plugin
+
+Omarchy's plugin marketplace needs a repository with the manifest at its root. This copies the committed plugin folder into a clone of that repository, ready to review and commit.
+
+```bash
+./almanac/export.sh ../omarchy-thornmere-almanac
 ```
 
 ## Rebuild the icons

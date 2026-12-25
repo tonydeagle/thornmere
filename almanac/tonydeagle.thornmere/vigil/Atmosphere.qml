@@ -8,10 +8,11 @@ Item {
   readonly property bool rain: condition === "rain"
   readonly property bool snow: condition === "snow"
   readonly property bool haze: condition === "cloud" || condition === "mist"
-  readonly property real unit: Math.max(.48, width / 1600)
+  // Small pictures need flakes of at least a pixel or two to show at all.
+  readonly property real unit: Math.max(1.05, width / 1600)
   clip: true
   Repeater {
-    model: air.visible && (air.rain || air.snow) ? Math.round(air.width / (air.rain ? 10 : 15)) : 0
+    model: air.visible && air.width > 0 && (air.rain || air.snow) ? Math.max(48, Math.round(air.width / (air.rain ? 10 : 15))) : 0
     Rectangle {
       id: flake
       required property int index

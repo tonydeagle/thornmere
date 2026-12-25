@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 · 25 December 2026
+
+Almanac now works on its own, with any Omarchy theme.
+
+- Set, change or forget your location on the card. No installer needed.
+- With other themes Almanac stays on the bar. It leaves their colours and wallpaper alone, and Vigil waits to be turned on.
+- Rain and snow are now large enough to see on the card.
+- Live weather asks for permission again, because it now runs with any theme.
+- Coordinates and city names no longer appear in the process list.
+- Saved settings are checked before use, and links or oversized files in their place are refused.
+- The Vigil film is 37 MB, down from 53 MB.
+- `install.sh` and `uninstall.sh` leave a copy added with `omarchy plugin add` alone.
+
 ## 0.6.0 · 24 December 2026
 
 The first public release.

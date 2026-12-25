@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "tonydeagle.thornmere/vigil"
 ShellRoot {
   FloatingWindow {
     implicitWidth: 1032

@@ -20,7 +20,7 @@ Rectangle {
     source: Qt.resolvedUrl("vigil.mp4")
     videoOutput: video
     loops: MediaPlayer.Infinite
-    onErrorOccurred: function(error, message) { console.warn(message); stage.failed() }
+    onErrorOccurred: stage.failed()
     Component.onCompleted: play()
   }
   VideoOutput {

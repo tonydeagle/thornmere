@@ -28,12 +28,25 @@ function unplaced(night) {
     return { today: {kind: "unknown", riseMs: null, setMs: null}, day: !night, at: 0, next: null }
 }
 function clean(value) {
-    return String(value).slice(0,120).replace(/</g, "‹").replace(/>/g, "›").replace(/[\r\n]/g, " ")
+    return String(value).slice(0,60).replace(/[<>&]/g, "").replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ")
 }
+// The settings control.py checked and printed, or null if there are none.
 function options(text) {
     try {
         const data = JSON.parse(text)
-        return {live:typeof data.live === "string" ? data.live : "", mode:data.mode || (data.auto === false && !data.applied ? "keep" : "year"), applied:data.applied, weather:data.weather !== false, auto: data.auto !== false, saver: data.saver !== false, event: Number(data.event || 0)}
-    } catch (_) { return {auto:true, saver:true, weather:true, event:0} }
+        if (typeof data.theme !== "string" || typeof data.saver !== "boolean") return null
+        return {theme:data.theme, saver:data.saver, live:typeof data.liveSky === "string" ? data.liveSky : "",
+                mode:data.mode || (data.auto === false && !data.applied ? "keep" : "year"), applied:data.applied || "",
+                weather:data.weather !== false, auto:data.auto !== false, event:Number(data.event || 0)}
+    } catch (_) { return null }
 }
-if (typeof module !== "undefined") module.exports = {schedule, unplaced, clean, options}
+// A place from control.py, or null.
+function found(text) {
+    try {
+        const data = JSON.parse(text)
+        if (typeof data.latitude !== "number" || Math.abs(data.latitude) > 90) return null
+        if (typeof data.longitude !== "number" || Math.abs(data.longitude) > 180) return null
+        return {latitude:data.latitude, longitude:data.longitude, place:clean(data.place || "")}
+    } catch (_) { return null }
+}
+if (typeof module !== "undefined") module.exports = {schedule, unplaced, clean, options, found}

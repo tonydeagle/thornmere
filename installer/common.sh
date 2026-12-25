@@ -18,6 +18,10 @@ active_theme() { cat "$root/current/theme.name" 2>/dev/null || true; }
 is_ours() { [[ $1 == thornmere || $1 == thornmere-nocturne ]]; }
 on_bar() { jq -e --arg id "$plugin" 'any(.bar.layout[]?[]?; . == $id or (type == "object" and .id == $id))' "$config/shell.json" >/dev/null 2>&1; }
 
+# The widget can also come from the plugin marketplace, as a git checkout that
+# "omarchy plugin update" looks after. Its files are then not ours to touch.
+from_marketplace() { [[ -e $config/plugins/$plugin/.git ]]; }
+
 # wait_until <command...>  The shell saves its settings in the background.
 wait_until() {
   local tries
@@ -34,6 +38,7 @@ off_bar() { ! on_bar; }
 read_manifest() {
   local hash path
   while read -r hash path; do
+    if [[ $path == ".config/omarchy/plugins/"* ]] && from_marketplace; then continue; fi
     if [[ $hash =~ ^[0-9a-f]{64}$ ]] && owned_path "$path"; then known[$path]="${known[$path]:-} $hash"; fi
   done <"$manifest"
 }
@@ -67,11 +72,11 @@ set_aside() {
 
 # Refuse to write or move through a link to somewhere else.
 linked_folder() {
-  local dir
-  for dir in themes/thornmere{,/backgrounds,/backgrounds/intros} \
+  local dir folders=("plugins/$plugin"{,/vigil,/i18n,/plates,/tests})
+  if from_marketplace; then folders=(); fi
+  for dir in "${folders[@]}" themes/thornmere{,/backgrounds,/backgrounds/intros} \
     themes/thornmere-nocturne{,/backgrounds,/backgrounds/intros} \
-    backgrounds/thornmere backgrounds/thornmere-nocturne icons/thornmere \
-    "plugins/$plugin"{,/vigil,/i18n}; do
+    backgrounds/thornmere backgrounds/thornmere-nocturne icons/thornmere; do
     if [[ -L $config/$dir ]]; then printf '%s' "$config/$dir"; return 0; fi
   done
   return 1

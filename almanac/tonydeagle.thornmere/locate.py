@@ -13,6 +13,16 @@ from pathlib import Path
 
 ZONES = Path("/usr/share/zoneinfo")
 CITIES = Path("/usr/share/omarchy/shell/plugins/panels/elsewhen/cities.json")
+LIMIT = 4 << 20
+
+
+def read(path):
+    """A system file, never more of it than LIMIT."""
+    with open(path, "rb") as file:
+        data = file.read(LIMIT + 1)
+    if len(data) > LIMIT:
+        raise OSError(f"{path} is too large")
+    return data.decode("utf-8")
 
 
 def fold(text):
@@ -34,12 +44,12 @@ def places():
     """(name, zone, latitude, longitude), Omarchy's own cities first."""
     found = []
     try:
-        for row in json.loads(CITIES.read_text()):
+        for row in json.loads(read(CITIES)):
             found.append((row[0], row[1], float(row[2]), float(row[3])))
     except (OSError, ValueError, LookupError, TypeError):
         pass  # A future Omarchy may move or reshape this list.
     try:
-        for line in (ZONES / "zone.tab").read_text().splitlines():
+        for line in read(ZONES / "zone.tab").splitlines():
             if line.startswith("#") or not line.strip():
                 continue
             _, spot, zone = line.split("\t")[:3]
@@ -71,7 +81,7 @@ def timezone():
 def canonical(zone):
     """Asia/Calcutta is an alias of Asia/Kolkata, and so on."""
     try:
-        for line in (ZONES / "tzdata.zi").read_text().splitlines():
+        for line in read(ZONES / "tzdata.zi").splitlines():
             parts = line.split()
             if len(parts) == 3 and parts[0] == "L" and parts[2] == zone:
                 return parts[1]
@@ -82,6 +92,8 @@ def canonical(zone):
 
 def find(query=None):
     if query is not None:
+        if len(query) > 80:
+            return None
         if pair := coordinates(query):
             return (*pair, "")
         wanted = fold(query)

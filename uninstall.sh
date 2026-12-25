@@ -13,6 +13,7 @@ theme_exists() {
 main() {
   local theme='' yes=0 next kept=0 path dir link current removed answer file
   local -A known=()
+  local -a folders
   while (($#)); do
     case $1 in
       --theme) (($# > 1)) && [[ -n $2 ]] || die '--theme needs a name'; theme=$2; shift ;;
@@ -55,13 +56,13 @@ main() {
   done
 
   # Stop the widget first so a sunrise can't switch the theme back.
-  if on_bar; then
+  if on_bar && ! from_marketplace; then
     omarchy plugin disable "$plugin" >/dev/null || die "Couldn't turn off Almanac, so nothing was removed. Is the Omarchy shell running?"
   fi
-  wait_until off_bar || die "Almanac is still on the bar, so no files were removed. Run this again."
+  from_marketplace || wait_until off_bar || die "Almanac is still on the bar, so no files were removed. Run this again."
   # Asked only now, because a sunrise may have switched edition at the prompt.
   if is_ours "$(active_theme)"; then
-    OMARCHY_THEME_WAIT=1 omarchy theme set "$next" || die "Couldn't switch to $next. Almanac is off the bar, but no files were removed."
+    OMARCHY_THEME_WAIT=1 omarchy theme set "$next" || die "Couldn't switch to $next, so no files were removed. Run this again."
     [[ $(active_theme) == "$next" ]] || die 'The theme changed during removal. Run this again.'
   fi
   # Leaving a Thornmere edition runs the hook that restores the bar, icons and
@@ -97,7 +98,9 @@ main() {
     done < <(find "$config/icons/thornmere" -maxdepth 1 -type l -print0)
   fi
   # rmdir only takes empty folders. Anything you added keeps its folder.
-  for dir in themes/thornmere themes/thornmere-nocturne backgrounds/thornmere backgrounds/thornmere-nocturne icons/thornmere "plugins/$plugin"; do
+  folders=(themes/thornmere themes/thornmere-nocturne backgrounds/thornmere backgrounds/thornmere-nocturne icons/thornmere)
+  from_marketplace || folders+=("plugins/$plugin")
+  for dir in "${folders[@]}"; do
     [[ -d $config/$dir ]] || continue
     while IFS= read -r -d '' path; do rmdir -- "$path" 2>/dev/null || true; done < <(find "$config/$dir" -depth -type d -print0)
     [[ ! -d $config/$dir ]] || say "Kept (has files of yours): $config/$dir"
@@ -106,12 +109,15 @@ main() {
   mkdir -p "$removed/state"
   for file in "$root"/thornmere-almanac.{json,lock} "$root"/theme-backgrounds/thornmere{,-nocturne} \
     "$state"/{previous-theme,common.sh,uninstall.sh,manifest.sha256}; do
+    # A marketplace Almanac stays, so it keeps its settings.
+    if [[ $file == */thornmere-almanac.* ]] && from_marketplace; then continue; fi
     [[ ! -f $file ]] || mv -- "$file" "$removed/state/"
   done
   omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
   omarchy restart shell >/dev/null 2>&1 || true
 
   if ((kept)); then say "Thornmere is off your desktop, apart from the $kept changed file(s) listed above."; else say 'Thornmere is off your desktop.'; fi
+  if from_marketplace; then say "Almanac came from the plugin marketplace and is still on your bar. Remove it with: omarchy plugin remove $plugin"; fi
   say "Its files are in $removed"
   say "Earlier backups are in $state. Delete that folder whenever you like."
 }

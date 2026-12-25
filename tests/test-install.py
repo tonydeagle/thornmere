@@ -288,6 +288,24 @@ def interrupted(d):
     assert not list(d.config.glob(".thornmere.*"))
 
 
+def marketplace(d):
+    """A copy "omarchy plugin add" put there belongs to git, not to us."""
+    d.run("install.sh", "--yes")  # First ours, so the manifest lists it too.
+    widget = d.config / "plugins" / ID
+    (widget / ".git").mkdir()
+    before = sorted(p.name for p in widget.rglob("*"))
+    (widget / "BarWidget.qml").write_text("newer")
+    (d.state / "thornmere-almanac.json").write_text("{}")
+    out = d.run("install.sh", "--yes")
+    assert "plugin update" in out and "differed" not in out
+    assert "plugins/" not in (d.state / "thornmere/manifest.sha256").read_text()
+    out = d.run("uninstall.sh", "--yes")
+    assert "plugin remove" in out and "Kept" not in out
+    assert (widget / "BarWidget.qml").read_text() == "newer" and sorted(p.name for p in widget.rglob("*")) == before
+    assert d.settings()["place"] == "Tokyo" and (d.state / "thornmere-almanac.json").exists()
+    assert d.theme() == "my-theme" and not (d.config / "themes/thornmere").exists()
+
+
 def nowhere(d):
     out = d.run("install.sh", "--yes", zone="Etc/UTC")
     assert "No location is set" in out and d.settings() == {"id": ID}
@@ -306,5 +324,5 @@ def check(case):
 
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as pool:
-        for name in pool.map(check, (round_trip, upgrade, refusals, options, from_0_5, interrupted, nowhere)):
+        for name in pool.map(check, (round_trip, upgrade, refusals, options, from_0_5, interrupted, marketplace, nowhere)):
             print(name.replace("_", " "), "passed")

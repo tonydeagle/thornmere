@@ -6,8 +6,8 @@ logs=$(mktemp -d)
 names=() pids=()
 check() { local name=$1; shift; "$@" >"$logs/$name" 2>&1 & names+=("$name"); pids+=("$!"); }
 check install python3 -B tests/test-install.py
-check control python3 -B almanac/test-control.py
-check solar node almanac/test-solar.cjs
+check control python3 -B almanac/tonydeagle.thornmere/tests/test-control.py
+check solar node almanac/tonydeagle.thornmere/tests/test-solar.cjs
 check hook ./extras/test-hook.sh
 check seasons ./seasons/verify.sh
 check plugin omarchy plugin validate "$PWD/almanac/tonydeagle.thornmere"

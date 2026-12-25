@@ -12,9 +12,8 @@ ShellRoot {
   // Leave the system lock and power management entirely to Omarchy.
   Process {
     id: check
-    stderr: SplitParser { onRead: data => console.warn(data) }
-    command: ["/usr/bin/python3", "-B", root.helper, root.manual ? "preview-check" : "check"]
-    onExited: function(code) { if(code !== 0) Qt.quit() }
+    command: ["/usr/bin/python3", "-I", "-S", "-B", root.helper, root.manual ? "preview-check" : "check"]
+    onExited: function(code, status) { if(code !== 0 || status !== 0) Qt.quit() }
   }
   Timer { running: true; repeat: true; interval: 5000; onTriggered: check.running = true }
   IpcHandler {

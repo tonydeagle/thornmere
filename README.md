@@ -45,28 +45,29 @@ This returns to the theme you used before and restores your bar, icons, About ar
 
 Click the sun or moon beside the clock. The time next to it is the next sunrise or sunset.
 
-![The Almanac card](docs/almanac.png)
+![The card at night in London and in the morning in Tokyo](docs/almanac.png)
 
 - **Auto** follows sunrise and sunset. **Day** and **Night** stay put until you choose Auto again.
 - **Follow year** changes the landscape with the calendar. Pick a season to pin it, or **Originals** for The Long Road and The Wakeful Tree.
 - A wallpaper you pick through Omarchy stays until the next edition or season change.
-- Switching to any other theme hides Almanac and stops all automatic changes.
+- With any other theme, Almanac stays on the bar as a clock and never changes your theme or wallpaper.
+- **Location** changes your city or forgets it.
 
-To move house later, run `./install.sh --location "New city"`.
+Almanac is also available [on its own](https://github.com/tonydeagle/omarchy-thornmere-almanac) as an Omarchy plugin for any theme. If you added it that way, this installer leaves it alone and `omarchy plugin update` keeps it current.
 
 ### Sky effects and privacy
 
 **Sky** draws rain, snow, mist or cloud over the Almanac picture and Vigil. The desktop wallpaper stays still.
 
 - **Seasonal**, the default, picks an effect for the season and never uses the network.
-- **Live…** matches the current weather. It asks first, then sends your coordinates, rounded to one decimal place, to [Open-Meteo](https://open-meteo.com) every 30 minutes while Thornmere is active. Open-Meteo also sees your IP address. Moving to a different location turns it off until you allow it again.
+- **Live…** matches the current weather. It asks first, then sends your coordinates, rounded to one decimal place, to [Open-Meteo](https://open-meteo.com) every 30 minutes while Almanac is on your bar. Open-Meteo also sees your IP address. Moving to a different location turns it off until you allow it again.
 - **Off** removes the effects.
 
 ### Vigil
 
 ![Vigil beneath the hawthorn](almanac/vigil.png)
 
-Vigil plays after ten idle minutes. Move the pointer or press a key to leave. It gives way to Stay Awake, apps that hold the screen on, reduced motion and Omarchy's lock, and it never changes your lock settings. **Vigil is not a lock.** It won't start by itself if your own screensaver or lock is set to ten minutes or less.
+Vigil plays after ten idle minutes while Thornmere is active. With other themes it is off unless you turn it on. Move the pointer or press a key to leave. It gives way to Stay Awake, apps that hold the screen on, reduced motion and Omarchy's lock, and it never changes your lock settings. **Vigil is not a lock.** It won't start by itself if your own screensaver or lock is set to ten minutes or less.
 
 ## The landscapes
 
