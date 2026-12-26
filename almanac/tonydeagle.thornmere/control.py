@@ -46,7 +46,7 @@ FLAGS = os.O_NOFOLLOW | os.O_CLOEXEC
 
 def trusted(fd):
     info = os.fstat(fd)
-    if info.st_uid != os.geteuid() or info.st_mode & 0o002:
+    if info.st_uid != os.geteuid() or info.st_mode & 0o022:
         raise PermissionError("Someone else can change this folder")
 
 
@@ -56,6 +56,7 @@ def folder(*parts):
     walk = (*ROOT.relative_to(base).parts, *parts)
     fd = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
+        trusted(fd)
         for name in walk:
             inner = os.open(name, os.O_RDONLY | os.O_DIRECTORY | FLAGS, dir_fd=fd)
             os.close(fd)
@@ -67,24 +68,33 @@ def folder(*parts):
         raise
 
 
-def ours(fd, private=False):
+class WritableSettings(PermissionError):
+    """Legacy settings may have been changed by someone else."""
+
+
+def ours(fd, private=False, settings=False):
     info = os.fstat(fd)
     if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
-            or info.st_nlink != 1 or info.st_mode & 0o002):
+            or info.st_nlink != 1):
+        raise PermissionError("Not a plain file of ours")
+    # Never tighten permissions and then trust a file others could edit.
+    if info.st_mode & 0o022:
+        if settings:
+            raise WritableSettings("Settings could have been changed by someone else")
         raise PermissionError("Not a plain file of ours")
     if private and info.st_mode & 0o077:
         os.fchmod(fd, 0o600)  # 0.6 left its settings readable by others.
     return info
 
 
-def read(directory, name, limit, private=False):
+def read(directory, name, limit, private=False, settings=False):
     """The whole file, None if there isn't one, or an error past the limit."""
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | FLAGS, dir_fd=directory)
     except FileNotFoundError:
         return None
     with open(fd, "rb") as file:
-        ours(fd, private)
+        ours(fd, private, settings)
         data = file.read(limit + 1)
     if len(data) > limit:
         raise ValueError(f"{name} is too large")
@@ -121,6 +131,7 @@ def valid(data):
         event=lambda v: type(v) is int and 0 <= v < 1 << 53,
         applied=lambda v: v is None or isinstance(v, str) and re.fullmatch(r"[a-z-]{1,40}/[a-z]{1,10}", v),
         liveSky=lambda v: isinstance(v, str) and (v == "" or on_earth(v)),
+        liveSkyConsent=lambda v: type(v) is int and v == 1,
     )
     for key, check in checks.items():
         if key in data and not check(data[key]):
@@ -131,10 +142,22 @@ def valid(data):
 def prefs():
     directory = folder()
     try:
-        text = read(directory, STATE, STATE_MAX, private=True)
+        try:
+            text = read(directory, STATE, STATE_MAX, private=True, settings=True)
+        except WritableSettings:
+            # Read no content and do not chmod. The next settings write can
+            # atomically replace this file, but never inherit its choices.
+            return {}
     finally:
         os.close(directory)
-    return {} if text is None else valid(json.loads(text))
+    data = {} if text is None else valid(json.loads(text))
+    # Earlier releases could tighten unsafe settings in place: mode 0600
+    # alone cannot establish the provenance of their saved weather grant.
+    if not data.get("liveSky") or data.get("liveSkyConsent") != 1:
+        data.pop("liveSkyConsent", None)
+        if "liveSky" in data:
+            data["liveSky"] = ""
+    return data
 
 
 def save(data):
@@ -317,12 +340,17 @@ def update(args, coords=""):
         # The place changed or was forgotten, and its consent goes with it.
         data = prefs()
         data["liveSky"] = ""
+        data.pop("liveSkyConsent", None)
         save(data)
         return 0
     if action in ("live", "seasonal", "still"):
         data = prefs()
         data["weather"] = action != "still"
         data["liveSky"] = coords if action == "live" else ""
+        if action == "live":
+            data["liveSkyConsent"] = 1
+        else:
+            data.pop("liveSkyConsent", None)
         save(data)
         return 0
     active = theme()

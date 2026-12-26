@@ -40,6 +40,8 @@ While Thornmere or Thornmere Nocturne is active, the card gains **Auto**, **Day*
 
 Nothing uses the network until you choose **Live…** and allow it. Almanac then sends your coordinates, rounded to one decimal place, to `https://api.open-meteo.com` straight away and every 30 minutes while it is on your bar. [Open-Meteo](https://open-meteo.com) also sees your IP address. Choosing **Seasonal** or **Off** stops it, and a new location needs your permission again.
 
+After upgrading from 0.7.0 or earlier, choose **Live…** and allow it again if you want live weather. Previous permission is not carried forward; trusted non-weather choices are kept. Legacy settings writable by other users are ignored, not migrated (a new choice replaces them). If the state directory or any directory above it inside your home is writable by another user, Almanac refuses to read or write there until the permissions are corrected.
+
 City names are looked up in files that come with Omarchy and your timezone data.
 
 ## What it writes

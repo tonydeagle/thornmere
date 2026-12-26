@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 · 26 December 2026
+
+A security fix for Almanac's saved settings, found in the plugin marketplace review.
+
+- Settings that another user of the computer could have changed are now ignored. Before, Almanac made them private and then trusted what they said, including permission for live weather.
+- Almanac won't read or write its settings while another user can change the folders they are in.
+- Live weather asks for permission once more after upgrading. Your other choices are kept.
+
 ## 0.7.0 · 25 December 2026
 
 Almanac now works on its own, with any Omarchy theme.

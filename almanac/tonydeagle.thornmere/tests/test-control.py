@@ -194,12 +194,12 @@ with TemporaryDirectory() as temp, patch.object(c,'ROOT',Path(temp)):
     c.save({})
     with typed('51.5,-0.1'): refused(PermissionError, c.main, ['sky'])
     refused(ValueError, c.save, {'liveSky':'99.9,999.9'})
-    c.save({'liveSky':'51.5,-0.1','weather':True})
+    c.save({'liveSky':'51.5,-0.1','liveSkyConsent':1,'weather':True})
     assert c.main(['leave',c.DAY,'1','winter']) == 0 and c.prefs() == {'liveSky':'','weather':True}
     (c.ROOT/c.STATE).chmod(0o644)
     c.prefs()
     assert (c.ROOT/c.STATE).stat().st_mode & 0o777 == 0o600
-    c.save({'liveSky':'51.5,-0.1'})
+    c.save({'liveSky':'51.5,-0.1','liveSkyConsent':1})
     seen = []
     def curl(command, limit, seconds, text):
         assert not any('51.5' in part for part in command)
@@ -216,6 +216,63 @@ for code, kind in [(0,'clear'),(3,'cloud'),(45,'mist'),(61,'rain'),(85,'snow'),(
     assert c.condition(json.dumps({'current':{'weather_code':code}})) == kind
 assert c.condition('bad') == c.condition('[]') == c.condition('['*30000) == 'none'
 print('Weather needs consent, and coordinates stay out of the process list')
+
+
+# A prior release could chmod a group-writable legacy grant to 0600. Even
+# an owner-only old grant therefore needs fresh consent; other choices stay.
+with TemporaryDirectory() as temp, patch.object(c,'ROOT',Path(temp)):
+    state = c.ROOT/c.STATE
+    for mode in (0o600, 0o644):
+        state.write_text('{"auto":false,"liveSky":"51.5,-0.1","weather":true}')
+        state.chmod(mode)
+        assert c.prefs() == {'auto':False,'weather':True,'liveSky':''}
+        assert state.stat().st_mode & 0o777 == 0o600
+        with patch.object(c,'capture',side_effect=AssertionError('network used')) as request:
+            with typed('51.5,-0.1'): refused(PermissionError,c.main,['sky'])
+            assert not request.called
+
+    # Do not read, chmod or accept even a forged current marker in a
+    # group-writable file. The UI should see no consent and permit a fresh one.
+    active = c.ROOT/'current/theme.name'
+    active.parent.mkdir(); active.write_text('other')
+    forged = '{"auto":false,"liveSky":"51.5,-0.1","liveSkyConsent":1}'
+    for mode in (0o660, 0o666):
+        state.write_text(forged); state.chmod(mode)
+        with patch.object(c,'capture',side_effect=AssertionError('network used')) as request:
+            out = io.StringIO()
+            with patch.object(sys,'stdout',out): assert c.main(['state']) == 0
+            assert 'liveSky' not in json.loads(out.getvalue())
+            with typed('51.5,-0.1'): refused(PermissionError,c.main,['sky'])
+            assert not request.called
+        assert state.read_text() == forged and state.stat().st_mode & 0o777 == mode
+    with typed('51.5,-0.1'): assert c.main(['live',c.DAY,'1','winter']) == 0
+    assert state.stat().st_mode & 0o777 == 0o600
+    assert c.prefs() == {'weather':True,'liveSky':'51.5,-0.1','liveSkyConsent':1}
+    out = io.StringIO()
+    with patch.object(sys,'stdout',out): assert c.main(['state']) == 0
+    assert json.loads(out.getvalue())['liveSky'] == '51.5,-0.1'
+    with patch.object(c,'capture',return_value='{"current":{"weather_code":61}}') as request, typed('51.5,-0.1'), patch.object(sys,'stdout',io.StringIO()):
+        assert c.main(['sky']) == 0 and request.call_count == 1
+    assert c.main(['seasonal',c.DAY,'1','winter']) == 0
+    assert 'liveSkyConsent' not in c.prefs() and c.prefs()['liveSky'] == ''
+    with patch.object(c,'capture',side_effect=AssertionError('network used')), typed('51.5,-0.1'):
+        refused(PermissionError,c.main,['sky'])
+
+# A group-writable state directory or ancestor can replace files, even 0600
+# ones. Refuse both reads and fresh writes until the path is trusted again.
+with TemporaryDirectory() as temp, patch.object(c,'HOME',Path(temp)), patch.object(c,'ROOT',Path(temp)/'a'/'b'):
+    c.ROOT.mkdir(parents=True)
+    c.save({'weather':True,'liveSky':'51.5,-0.1','liveSkyConsent':1})
+    for folder in (c.HOME,c.ROOT.parent,c.ROOT):
+        mode = folder.stat().st_mode & 0o777
+        folder.chmod(mode | 0o020)
+        with patch.object(c,'capture',side_effect=AssertionError('network used')) as request, typed('51.5,-0.1'):
+            refused(PermissionError,c.main,['sky'])
+            assert not request.called
+        with typed('51.5,-0.1'): refused(PermissionError,c.main,['live',c.DAY,'1','winter'])
+        folder.chmod(mode)
+    assert c.prefs()['liveSky'] == '51.5,-0.1'
+print('Unsafe legacy weather grants require fresh consent; trusted directories and reloads passed')
 
 assert c.capture(['/usr/bin/cat'],100,2,'hello') == 'hello'
 refused(ValueError, c.capture, ['/usr/bin/yes'], 1000, 2)
