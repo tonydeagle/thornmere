@@ -21,6 +21,8 @@ on_bar() { jq -e --arg id "$plugin" 'any(.bar.layout[]?[]?; . == $id or (type ==
 # The widget can also come from the plugin marketplace, as a git checkout that
 # "omarchy plugin update" looks after. Its files are then not ours to touch.
 from_marketplace() { [[ -e $config/plugins/$plugin/.git ]]; }
+# Likewise a single edition from "omarchy theme install".
+from_registry() { [[ -e $config/themes/$1/.git ]]; }
 
 # wait_until <command...>  The shell saves its settings in the background.
 wait_until() {
@@ -39,6 +41,7 @@ read_manifest() {
   local hash path
   while read -r hash path; do
     if [[ $path == ".config/omarchy/plugins/"* ]] && from_marketplace; then continue; fi
+    if [[ $path =~ ^\.config/omarchy/themes/([^/]+)/ ]] && from_registry "${BASH_REMATCH[1]}"; then continue; fi
     if [[ $hash =~ ^[0-9a-f]{64}$ ]] && owned_path "$path"; then known[$path]="${known[$path]:-} $hash"; fi
   done <"$manifest"
 }

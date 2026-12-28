@@ -306,6 +306,26 @@ def marketplace(d):
     assert d.theme() == "my-theme" and not (d.config / "themes/thornmere").exists()
 
 
+def registry(d):
+    """An edition from "omarchy theme install" makes way for the installer, but not for the uninstaller."""
+    def clone(name):
+        folder = d.config / "themes" / name
+        shutil.rmtree(folder, ignore_errors=True)  # As Omarchy does.
+        (folder / ".git").mkdir(parents=True)
+        shutil.copy2(d.repo / "thornmere/colors.toml", folder)
+        (folder / "README.md").write_text("registry")
+        return folder
+    clone("thornmere")
+    assert "was moved to" in d.run("install.sh", "--yes")
+    theme = d.config / "themes/thornmere"
+    assert not (theme / ".git").exists() and (theme / "about.txt").exists()
+    assert list((d.state / "thornmere").glob("backup-*/registry/thornmere/README.md"))
+    clone("thornmere")
+    assert "Kept" not in d.run("uninstall.sh", "--yes")
+    assert sorted(p.name for p in theme.iterdir()) == [".git", "README.md", "colors.toml"]
+    assert not (d.config / "themes/thornmere-nocturne").exists()
+
+
 def nowhere(d):
     out = d.run("install.sh", "--yes", zone="Etc/UTC")
     assert "No location is set" in out and d.settings() == {"id": ID}
@@ -324,5 +344,5 @@ def check(case):
 
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as pool:
-        for name in pool.map(check, (round_trip, upgrade, refusals, options, from_0_5, interrupted, marketplace, nowhere)):
+        for name in pool.map(check, (round_trip, upgrade, refusals, options, from_0_5, interrupted, marketplace, registry, nowhere)):
             print(name.replace("_", " "), "passed")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.2 · 28 December 2026
+
+Thornmere and Thornmere Nocturne can now be installed on their own, for Omarchy's theme registry.
+
+- Almanac works with either theme alone. Before, it showed an error every minute when it was time to change to a theme that wasn't there.
+- Almanac finds the seasonal landscapes inside those themes, so the seasons work without the full install.
+- `install.sh` moves a theme added with `omarchy theme install` to its backup folder before installing the full set. `uninstall.sh` leaves one alone.
+
 ## 0.7.1 · 26 December 2026
 
 A security fix for Almanac's saved settings, found in the plugin marketplace review.

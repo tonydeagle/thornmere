@@ -123,6 +123,16 @@ if [[ -n $previous ]] && ! is_ours "$previous"; then
   printf '%s\n' "$previous" >"$state/previous-theme"
 fi
 
+# This installs both editions whole, so a single one from "omarchy theme
+# install" makes way for it.
+for edition in thornmere thornmere-nocturne; do
+  if from_registry "$edition"; then
+    mkdir -p -- "$backup/registry"
+    mv -T -- "$config/themes/$edition" "$backup/registry/$edition"
+    say "Your copy of $edition from \"omarchy theme install\" was moved to $backup/registry."
+  fi
+done
+
 if [[ -f $manifest ]]; then read_manifest; fi
 write_manifest() { mv -fT -- "$backup/manifest.new" "$manifest"; }
 

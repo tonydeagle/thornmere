@@ -98,7 +98,8 @@ main() {
     done < <(find "$config/icons/thornmere" -maxdepth 1 -type l -print0)
   fi
   # rmdir only takes empty folders. Anything you added keeps its folder.
-  folders=(themes/thornmere themes/thornmere-nocturne backgrounds/thornmere backgrounds/thornmere-nocturne icons/thornmere)
+  folders=(backgrounds/thornmere backgrounds/thornmere-nocturne icons/thornmere)
+  for edition in thornmere thornmere-nocturne; do from_registry "$edition" || folders+=("themes/$edition"); done
   from_marketplace || folders+=("plugins/$plugin")
   for dir in "${folders[@]}"; do
     [[ -d $config/$dir ]] || continue

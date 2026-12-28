@@ -19,6 +19,10 @@ def refused(error, call, *args):
         return True
     raise AssertionError('expected a refusal')
 os.environ['XDG_RUNTIME_DIR'] = sandbox.name
+c.THEMES = Path(sandbox.name)/'themes'
+for edition in (c.DAY,c.NIGHT):
+    (c.THEMES/edition/'backgrounds').mkdir(parents=True)
+    (c.THEMES/edition/'colors.toml').touch()
 p={}
 assert c.decide(p,'tick','other',c.DAY,1) is None and not p
 assert c.decide(p,'tick',c.NIGHT,c.DAY,1)==c.DAY
@@ -109,6 +113,43 @@ with TemporaryDirectory() as temp, patch.object(c,'ROOT',Path(temp)), patch.obje
         assert c.prefs()['mode']=='winter'  # only the picture on the card
         assert c.main(['tick',c.DAY,'9','summer'])==0 and apply.call_count==count
 print('Seasonal change, edition pairing, pins, originals and missing asset passed')
+# The themes from Omarchy's registry: WebP seasons inside each theme, and perhaps only one of the two.
+with TemporaryDirectory() as temp, patch.object(c,'ROOT',Path(temp)/'state'), patch.object(c,'BACKGROUNDS',Path(temp)/'none'), patch.object(c,'THEMES',Path(temp)/'themes'):
+    current = c.ROOT/'current'
+    current.mkdir(parents=True)
+    def add(edition):
+        art = c.THEMES/edition/'backgrounds'
+        art.mkdir(parents=True)
+        (art.parent/'colors.toml').touch()
+        night = '-night' if edition == c.NIGHT else ''
+        for name in [plate+night for plate in c.PLATES.values()]+['1-the-wakeful-tree' if night else '1-the-long-road']:
+            (art/(name+'.webp')).touch()
+    def stage(edition):
+        (current/'theme.name').write_text(edition)
+        (current/'theme').unlink(missing_ok=True)
+        (current/'theme').symlink_to(c.THEMES/edition)
+    def run(*cmd,env=None):
+        if cmd[:2] == ('theme','set'):
+            stage(cmd[2])
+        else:
+            (current/'background').unlink(missing_ok=True)
+            (current/'background').symlink_to(cmd[3])
+    shown = lambda: (current/'background').resolve().name
+    add(c.DAY)
+    stage(c.DAY)
+    with patch.object(c,'omarchy',side_effect=run) as apply:
+        assert c.main(['tick',c.NIGHT,'1','winter']) == 0 and c.theme() == c.DAY
+        assert shown() == '8-the-homeward-light.webp' and c.prefs()['event'] == 1
+        assert c.main(['tick',c.NIGHT,'1','winter']) == 0 and apply.call_count == 1  # no retry
+        assert c.main(['auto',c.NIGHT,'1','winter']) == 0 and c.prefs()['auto'] and c.theme() == c.DAY
+        before = c.prefs()
+        assert c.main(['night',c.NIGHT,'1','winter']) == 1 and c.prefs() == before
+        assert c.main(['classic',c.NIGHT,'1','winter']) == 0 and shown() == '1-the-long-road.webp'
+        add(c.NIGHT)
+        assert c.main(['tick',c.NIGHT,'2','winter']) == 0 and c.theme() == c.NIGHT
+        assert shown() == '1-the-wakeful-tree.webp'
+        assert c.main(['autumn',c.NIGHT,'2','winter']) == 0 and shown() == '7-the-hart-night.webp'
+print('Registry themes, together and one at a time, passed')
 with TemporaryDirectory() as temp, patch.object(c,'ROOT',Path(temp)), patch.object(c,'BACKGROUNDS',Path(temp)/'missing'):
     active = c.ROOT/'current/theme.name'
     active.parent.mkdir()

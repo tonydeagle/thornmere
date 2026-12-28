@@ -25,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 HOME = Path(pwd.getpwuid(os.geteuid()).pw_dir)
 ROOT = HOME / ".local/state/omarchy"
 BACKGROUNDS = HOME / ".config/omarchy/backgrounds"
+THEMES = HOME / ".config/omarchy/themes"
 STATE, LOCK = "thornmere-almanac.json", "thornmere-almanac.lock"
 OMARCHY, SHELL = "/usr/bin/omarchy", "/usr/bin/omarchy-shell"
 QUICKSHELL, CURL = "/usr/bin/quickshell", "/usr/bin/curl"
@@ -302,11 +303,21 @@ def allowed(manual=False):
 
 
 def wallpaper(edition, season):
+    """The picture for a season. install.sh puts the seasons in the user's own
+    backgrounds as PNG; the themes from Omarchy's registry carry them as WebP."""
     if season == "classic":
-        file = "1-the-long-road.png" if edition == DAY else "1-the-wakeful-tree.png"
-        return ROOT / "current/theme/backgrounds" / file
-    suffix = "-night.png" if edition == NIGHT else ".png"
-    return BACKGROUNDS / edition / (PLATES[season] + suffix)
+        name = "1-the-long-road" if edition == DAY else "1-the-wakeful-tree"
+        places = [ROOT / "current/theme/backgrounds"]
+    else:
+        name = PLATES[season] + ("-night" if edition == NIGHT else "")
+        places = [BACKGROUNDS / edition, THEMES / edition / "backgrounds"]
+    paths = [place / (name + kind) for place in places for kind in (".png", ".webp")]
+    return next((path for path in paths if path.is_file()), paths[0])
+
+
+def installed(edition):
+    """The editions can be installed separately, so one may be missing."""
+    return (THEMES / edition / "colors.toml").is_file()
 
 
 def available():
@@ -376,6 +387,10 @@ def update(args, coords=""):
     if calendar and "mode" not in data:
         data["mode"] = "keep" if previous.get("auto") is False and not previous.get("applied") else "year"
     target = decide(data, action, active, phase, int(timestamp))
+    if target and not installed(target):
+        if action in ("day", "night"):
+            return 1
+        target = None  # Stay with the edition there is, without retrying.
     if action in MODES:
         data["mode"] = action
     mode = data.get("mode", "year")
@@ -409,6 +424,7 @@ def update(args, coords=""):
             # Keep the edition decision even if its wallpaper must be retried.
             save(data)
     if apply:
+        path = wallpaper(edition, season)  # The originals moved with the theme.
         if not path.is_file() or not available() or theme() != edition:
             return 1
         if (ROOT / "current/background").resolve() != path.resolve():

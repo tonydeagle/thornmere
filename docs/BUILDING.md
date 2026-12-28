@@ -9,6 +9,7 @@ Commands run from the project folder. Nothing here is needed to use the theme.
 | `thornmere/`, `nocturne/thornmere-nocturne/` | The two Omarchy themes |
 | `seasons/` | Seasonal wallpapers and their originals |
 | `almanac/tonydeagle.thornmere/` | The Almanac widget and Vigil, exactly as published in [its own repository](https://github.com/tonydeagle/omarchy-thornmere-almanac) |
+| `registry/` | READMEs and previews for the two themes' own repositories |
 | `icons/`, `branding/` | Icon set, emblem and title plate |
 | `extras/` | Theme hook and Hyprland snippet |
 | `installer/` | Code shared by `install.sh` and `uninstall.sh` |
@@ -48,6 +49,17 @@ Omarchy's plugin marketplace needs a repository with the manifest at its root. T
 ```bash
 ./almanac/export.sh ../omarchy-thornmere-almanac
 ```
+
+## Publish the themes
+
+Omarchy's theme registry needs a repository for each theme. This builds one in a clean clone, with the wallpapers as WebP, ready to review and commit.
+
+```bash
+./registry/export.sh thornmere ../omarchy-thornmere-theme
+./registry/export.sh thornmere-nocturne ../omarchy-thornmere-nocturne-theme
+```
+
+The registry follows each repository's default branch, so a push there updates the listing.
 
 ## Rebuild the icons
 

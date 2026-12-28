@@ -29,7 +29,7 @@ The installer asks for a nearby city, or coordinates, to work out sunrise and su
 | `--no-apply` | Install without switching theme |
 | `--yes` | Ask nothing and use your timezone's city |
 
-Use this installer instead of `omarchy theme install`, which expects a single theme and would miss the widget, icons and second edition.
+This installs everything. For a theme by itself, use `omarchy theme install` with [Thornmere](https://github.com/tonydeagle/omarchy-thornmere-theme) or [Thornmere Nocturne](https://github.com/tonydeagle/omarchy-thornmere-nocturne-theme). Each has eight of the wallpapers, and no widget or icons.
 
 **To upgrade**, run `git pull` in the folder and then `./install.sh` again. Your location is kept. If you edited one of Thornmere's files, your copy is saved before the new one goes in.
 
